@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where Bike Share Toronto runs dry</title>
+<meta name="description" content="Where and when Bike Share Toronto stations sit with no bikes or no free docks, by hour, weekday or weekend, and month of 2026.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400;62..125,600;112,800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mute:light-dark(#666,#9c9c9c);
+ --rule:light-dark(#111,#eee);--hair:light-dark(#e3e3e3,#2c2c2c);--soft:light-dark(#f4f4f4,#1a1a1a);
+ --red:#e4002b;--blue:#1b64be;--grey:light-dark(#b9b9b9,#555)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,"Segoe UI",sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:0 20px 60px}
+header{border-top:10px solid var(--rule);padding:22px 0 8px}
+h1{font-stretch:112%;font-weight:800;font-size:clamp(30px,4.6vw,50px);line-height:1.05;margin:0 0 14px;max-width:22ch;letter-spacing:-.01em}
+h2{font-stretch:112%;font-weight:800;font-size:clamp(22px,2.6vw,30px);line-height:1.1;margin:0 0 6px}
+p{max-width:70ch;margin:0 0 12px}
+.lede{font-size:18px;max-width:64ch}
+.mute{color:var(--mute)}small,.small{font-size:13px}
+section{border-top:3px solid var(--rule);padding:22px 0 26px;margin-top:26px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:0;margin:18px 0 6px;border-top:1px solid var(--hair)}
+.fig{padding:12px 16px 12px 0;border-bottom:1px solid var(--hair)}
+.fig b{display:block;font-stretch:112%;font-weight:800;font-size:clamp(30px,3.6vw,44px);line-height:1}
+.fig b em{font-style:normal;color:var(--red)}
+.fig span{font-size:14px;color:var(--mute)}
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;margin:14px 0 12px;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--hair)}
+.controls label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:3px}
+select,button{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--ink);border-radius:0;min-height:44px;padding:6px 10px}
+button{cursor:pointer;font-weight:600}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg{display:flex}.seg button+button{border-left:0}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.hour{display:flex;align-items:center;gap:10px;flex:1 1 300px}
+.hour input{flex:1;accent-color:var(--red);height:44px}
+.hour output{font-stretch:112%;font-weight:800;font-size:28px;min-width:4.2ch;font-variant-numeric:tabular-nums}
+.maps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px}
+.map h3{margin:0 0 6px;font-size:17px;font-weight:600}
+.map canvas{width:100%;display:block;background:var(--soft);touch-action:pan-y}
+.legend{display:flex;flex-wrap:wrap;gap:0;margin-top:6px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:38px;height:10px;margin-right:0}
+.legend div{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin-right:2px}
+#tip{position:fixed;pointer-events:none;background:var(--bg);color:var(--ink);border:1.5px solid var(--ink);padding:8px 10px;font-size:13px;line-height:1.35;max-width:280px;z-index:20;display:none}
+#tip b{font-size:15px}
+.grid{display:grid;gap:6px;grid-template-columns:52px repeat(6,minmax(0,1fr));align-items:center}
+.grid canvas{width:100%;display:block;background:var(--soft)}
+.grid .h{font-size:13px;color:var(--mute);text-align:center}
+.grid .m{font-size:13px;font-weight:600}
+.scroll{overflow-x:auto}
+.rings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:24px}
+.ring{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:4px 10px;align-items:center;font-size:14px}
+.bar{height:14px;background:var(--grey);position:relative}
+.bar.dec{background:var(--red)}
+.bar span{position:absolute;left:calc(100% + 6px);top:-3px;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.key{display:flex;gap:16px;font-size:13px;color:var(--mute);margin:6px 0 10px}
+.key i{display:inline-block;width:14px;height:10px;margin-right:5px;vertical-align:0}
+.heat{display:grid;grid-template-columns:60px repeat(24,minmax(0,1fr));gap:2px;font-size:12px;min-width:560px}
+.heat div{height:26px}
+.heat .lab{height:auto;color:var(--mute);display:flex;align-items:center}
+.heat .hl{height:auto;color:var(--mute);text-align:center}
+svg text{fill:var(--mute);font:12px Archivo,system-ui,sans-serif}
+#daily{width:100%;height:300px;display:block}
+details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+ul{padding-left:1.2em;max-width:72ch}li{margin-bottom:6px}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+</head>
+<body>
+<main>
+<header>
+<h1>December took 1,850 bikes off the street, and the neighbourhoods around downtown run dry by 10 a.m.</h1>
+<p class="lede">E-bikes stopped showing up as available in early December, as they did last winter. The network now has about 1,250 fewer e-bikes and 600 fewer classic bikes than in November. Weekday mornings show it most. Downtown stations still have bikes, but the residential ring 2–12 km out empties: at 10 a.m. the Annex has no bikes 66% of the time, up from 51% in November, and Bloor and Dufferin 59%, up from 35%.</p>
+<div class="figs" id="figs"><div class="fig"><b>…</b><span>Loading station history</span></div></div>
+<p class="small mute">Every 10-minute snapshot of all ~1,090 stations, 22 Feb to 19 Dec 2026, from the public GBFS feed. "Empty" means 0 bikes available; "full" means 0 free docks.</p>
+</header>
+
+<section>
+<h2>E-bikes went in early December, classic bikes thinned too</h2>
+<p class="mute small">Bikes docked across the network at 4 a.m. each day, before the morning rush. Hover for the day. The gap in late August is a polling outage.</p>
+<svg id="daily" role="img" aria-label="Daily overnight bike count, total and e-bikes, February to December 2026"></svg>
+</section>
+
+<section id="map">
+<h2>Where it runs dry, hour by hour</h2>
+<p class="mute small">Colour is the share of 10-minute snapshots in that hour when stations in the area had no bikes (left) or no free docks (right). Each station's figure is blended with its neighbours' over about 400 m and split into bands, so the edges are approximate. Areas with no station within about 650 m are left clear; the dashed line marks the edge of coverage, and the dots are stations. Pick "Change vs." to compare two months in percentage points.</p>
+<div class="controls">
+ <label>Month<select id="month"></select></label>
+ <label>Days<span class="seg" id="days"><button data-v="0" aria-pressed="true">Weekdays</button><button data-v="1" aria-pressed="false">Weekends</button></span></label>
+ <label>Bikes map<select id="bm"><option value="empty">No bikes</option><option value="low">2 or fewer bikes</option><option value="no_ebike">No e-bikes</option></select></label>
+ <label>Docks map<select id="dm"><option value="full">No docks</option><option value="lowdock">2 or fewer docks</option></select></label>
+ <label>Change vs.<select id="cmp"><option value="">None</option></select></label>
+ <label>View<span class="seg" id="zoom"><button data-v="all" aria-pressed="false">Whole network</button><button data-v="core" aria-pressed="true">Central</button></span></label>
+ <label>Fill opacity<input id="op" type="range" min="15" max="95" value="55" style="height:44px;accent-color:var(--red)"></label>
+ <div class="hour"><button id="play" aria-label="Play through the day">Play</button><input id="hour" type="range" min="0" max="23" value="10" aria-label="Hour of day"><output id="hourOut">10:00</output></div>
+</div>
+<div class="maps">
+ <div class="map"><h3 id="bt">No bikes</h3><canvas id="cb" aria-label="Map of stations without bikes"></canvas><div class="legend" id="lb"></div></div>
+ <div class="map"><h3 id="dt">No docks</h3><canvas id="cd" aria-label="Map of stations without docks"></canvas><div class="legend" id="ld"></div></div>
+</div>
+<p class="small mute" style="margin-top:8px">Basemap: Esri, HERE, Garmin, © OpenStreetMap contributors.</p>
+</section>
+
+<section>
+<h2>Across the day and the seasons at a glance</h2>
+<p class="mute small">The same weekday maps, central view, every three hours for five months, without the basemap. Switch between bikes and docks.</p>
+<div class="seg" id="smm" style="margin:8px 0 12px"><button data-v="empty" aria-pressed="true">No bikes</button><button data-v="full" aria-pressed="false">No docks</button></div>
+<div class="scroll"><div class="grid" id="sm" style="min-width:620px"></div></div>
+<div class="legend" id="lsm"></div>
+</section>
+
+<section>
+<h2>The inner ring takes the hit</h2>
+<p class="mute small">Weekday share of snapshots with no bikes, by straight-line distance from Union Station. November against December so far.</p>
+<div class="key"><span><i style="background:var(--grey)"></i>November</span><span><i style="background:var(--red)"></i>December 1–19</span></div>
+<div class="rings" id="rings"></div>
+<p class="small mute" id="ringnote"></p>
+</section>
+
+<section>
+<h2>December mornings are the emptiest of the year</h2>
+<p class="mute small">Share of all stations with no bikes, weekdays, by month and hour. Feb covers the 22nd onward, Dec the 1st to 19th.</p>
+<div class="seg" id="hm" style="margin:8px 0 12px"><button data-v="empty" aria-pressed="true">No bikes</button><button data-v="full" aria-pressed="false">No docks</button></div>
+<div class="scroll"><div class="heat" id="heat"></div></div>
+<div class="legend" id="lh"></div>
+</section>
+
+<section>
+<h2>Why there are fewer bikes: three likely causes, one measurable</h2>
+<ul>
+<li><b>E-bikes stopped showing as available.</b> This is measured: about 1,375 docked overnight in November, about 140 now. Last February and March sat at about 90, and they came back from late March. The feed counts only bikes that can be rented, so it cannot tell e-bikes taken off the street from e-bikes left docked but flat or disabled in the cold. I found no official notice of a winter e-bike pull.</li>
+<li><b>Classic bikes pulled for maintenance.</b> Classic bikes fell by about 600 (6,810 → 6,220 overnight), the pattern you would expect from a winter maintenance pull. The operator, the Toronto Parking Authority, said in early 2024 that its fleet maintenance is concentrated in winter, and that about 73% of the fleet was in service on one day that February (<a href="https://torontomike.com/2024/02/bikeshareto">reported by Toronto Mike</a>). That is a plausible match, not a confirmation for 2026.</li>
+<li><b>Less rebalancing.</b> Possible, but the availability feed cannot show it. Van moves are indistinguishable from riders here; the books only balance once the City publishes trip data, which lags by months. Until then, emptiness rising while December riding falls is consistent with less restocking, but also with the smaller fleet alone.</li>
+</ul>
+<h2 style="margin-top:22px">What this does and does not show</h2>
+<ul>
+<li>It shows <b>where and when</b> stations sit empty or full. It does not show why: a station can be empty because riders drained it or because nobody restocked it.</li>
+<li>December's share mixes the first nine days, when most e-bikes were still out, with the ten days after. Weekday 10 a.m. emptiness was already 31% on 1–9 Dec, against 24% in November. The fleet shrank before the e-bikes finished leaving, so this is not only an e-bike story.</li>
+<li>Riding drops in December, which on its own would mean <i>fewer</i> empty stations. Emptiness went up anyway, which points at supply.</li>
+<li>The feed only reports classic vs e-bike, not models, and counts only bikes available to rent (disabled bikes are excluded).</li>
+<li>Next to test: whether a few large drops at hub stations would spread out to their neighbours. Emptiness that covers whole areas, as around the Annex here, suggests a single hub would drain before the bikes reached the surrounding stations.</li>
+</ul>
+</section>
+</main>
+<div id="tip" role="status"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const mname=m=>MN[+m.slice(5)-1]+(m.endsWith('02')?' (22–28)':m.endsWith('12')?' (1–19)':'');
+const hh=h=>String(h).padStart(2,'0')+':00';
+const tip=$('tip');
+function showTip(e,html){tip.innerHTML=html;tip.style.display='block';const w=tip.offsetWidth,h=tip.offsetHeight;let x=e.clientX+14,y=e.clientY+14;if(x+w>innerWidth-8)x=e.clientX-w-14;if(y+h>innerHeight-8)y=e.clientY-h-14;tip.style.left=x+'px';tip.style.top=y+'px'}
+const hideTip=()=>tip.style.display='none';
+
+// colour classes
+const BREAKS=[5,15,30,50,70];
+const REDL=['','#f7b3a8','#f07a66','#e4002b','#a3001f','#5c0012'];
+const BLUEL=['','#9dc8f7','#519ced','#2370cd','#0f4a96','#082a57'];
+const REDD=['','#7a1a2a','#b3122f','#e8243f','#ff6a7e','#ffc2cb'];
+const BLUED=['','#1a467f','#2266bd','#3c8ff0','#86bef7','#d3e6fc'];
+let RED=REDL,BLUE=BLUEL;
+const DBR=[-15,-7,-2,2,7,15];
+const DIV=['#1757ac','#519ced','#b6d5f8','rgba(150,150,150,.35)','#f9c4bb','#f27a6b','#c8001f'];
+const cls=v=>{let i=0;while(i<BREAKS.length&&v>=BREAKS[i])i++;return i};
+function legend(el,ramp,diff){
+ if(diff){const labs=['≤ −15','−15…−7','−7…−2','±2','2…7','7…15','≥ 15'];el.innerHTML=DIV.map((c,i)=>`<div><i style="background:${c}"></i>${labs[i]}</div>`).join('')+'<div style="margin-left:6px;justify-content:center">pts · blue better, red worse</div>';return}
+ const labs=['<5%','5–15','15–30','30–50','50–70','70%+'];
+ el.innerHTML=ramp.map((c,i)=>`<div><i style="background:${c||'transparent'};${c?'':'box-shadow:inset 0 0 0 1px var(--grey)'}"></i>${labs[i]}</div>`).join('');
+}
+
+let D,ST,S=0,SV={},state={month:null,dt:0,hour:10,bm:'empty',dm:'full',cmp:'',zoom:'core',smm:'empty',hm:'empty',op:55};
+const imgs={},EXT=[-8869141.265985569,-8800653.688642051,5395842.700707162,5439870.428999423];
+for(const k of['light','dark']){const im=new Image();im.src='base_'+k+'.jpg';im.onload=()=>drawMaps();imgs[k]=im}
+const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+
+// station values: one file per measure, fetched when first needed
+const pending={};
+function loadM(m){
+ if(SV[m]||pending[m])return pending[m]||Promise.resolve();
+ return pending[m]=fetch('st_'+m+'.json').then(r=>r.json()).then(j=>{const b=atob(j.v),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);SV[m]=a;delete pending[m]});
+}
+const sv=(m,mo,dt,h,i)=>SV[m][((ST.months.indexOf(mo)*2+dt)*24+h)*S+i];
+
+Promise.all([fetch('data.json').then(r=>r.json()),fetch('stations.json').then(r=>r.json())]).then(([d,st])=>{
+ D=d;ST=st;S=st.x.length;
+ state.month=d.months[d.months.length-1];
+ $('month').innerHTML=d.months.map(m=>`<option value="${m}">${mname(m)}</option>`).join('');$('month').value=state.month;
+ $('cmp').innerHTML='<option value="">None</option>'+d.months.map(m=>`<option value="${m}">${mname(m)}</option>`).join('');
+ figs();daily();rings();heat();
+ Promise.all([loadM('empty'),loadM('full')]).then(()=>{drawMaps();smalls()});
+});
+
+function figs(){
+ const dd=D.daily,nov=dd.filter(r=>r[0].startsWith('2026-11')),late=dd.filter(r=>r[0]>='2026-12-13');
+ const avg=(a,k)=>Math.round(a.reduce((s,r)=>s+r[k],0)/a.length);
+ const f=(n)=>n.toLocaleString('en-CA');
+ const h=D.heat,nv=h['2026-11'].empty[10],dc=h['2026-12'].empty[10];
+ $('figs').innerHTML=[
+  [`${f(avg(nov,2))} → <em>${f(avg(late,2))}</em>`,'e-bikes docked overnight, November vs 13–19 Dec'],
+  [`${f(avg(nov,1))} → <em>${f(avg(late,1))}</em>`,'all bikes docked overnight, same periods'],
+  [`${Math.round(nv)}% → <em>${Math.round(dc)}%</em>`,'stations with no bikes at 10 a.m. on weekdays, Nov vs Dec'],
+ ].map(([b,s])=>`<div class="fig"><b>${b}</b><span>${s}</span></div>`).join('');
+}
+
+function daily(){
+ const svg=$('daily');
+ const draw=()=>{
+  const W=svg.clientWidth,Hh=svg.clientHeight,ml=46,mr=70,mt=10,mb=26,pw=W-ml-mr,ph=Hh-mt-mb;
+  const rows=D.daily,t0=Date.parse(rows[0][0]),t1=Date.parse(rows[rows.length-1][0]);
+  const X=t=>ml+(t-t0)/(t1-t0)*pw,Y=v=>mt+ph-v/9000*ph;
+  let g='';for(let y=0;y<=9000;y+=1500)g+=`<line x1="${ml}" x2="${ml+pw}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--hair)"/><text x="${ml-6}" y="${Y(y)+4}" text-anchor="end">${y.toLocaleString('en-CA')}</text>`;
+  for(let m=2;m<=12;m++){const t=Date.parse(`2026-${String(m).padStart(2,'0')}-01`);if(t<t0)continue;g+=`<text x="${X(t)}" y="${Hh-6}" text-anchor="middle">${MN[m-1]}</text><line x1="${X(t)}" x2="${X(t)}" y1="${mt+ph}" y2="${mt+ph+4}" stroke="var(--grey)"/>`}
+  const path=k=>{let s='',prev=null;for(const r of rows){const t=Date.parse(r[0]);s+=(prev&&t-prev>1.5*864e5?'M':s?'L':'M')+X(t).toFixed(1)+','+Y(r[k]).toFixed(1);prev=t}return s};
+  const last=rows[rows.length-1];
+  g+=`<line x1="${ml}" x2="${ml+pw}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--grey)"/>`;
+  g+=`<path d="${path(1)}" fill="none" stroke="var(--ink)" stroke-width="2"/><path d="${path(2)}" fill="none" stroke="var(--red)" stroke-width="2"/>`;
+  g+=`<text x="${ml+pw+6}" y="${Y(last[1])+4}" style="fill:var(--ink);font-weight:600">All bikes</text><text x="${ml+pw+6}" y="${Y(last[2])+4}" style="fill:var(--red);font-weight:600">E-bikes</text>`;
+  g+=`<line id="xh" y1="${mt}" y2="${mt+ph}" stroke="var(--mute)" visibility="hidden"/><rect x="${ml}" y="${mt}" width="${pw}" height="${ph}" fill="transparent" id="hit"/>`;
+  svg.innerHTML=g;
+  const hit=svg.querySelector('#hit'),xh=svg.querySelector('#xh');
+  hit.onpointermove=e=>{const b=svg.getBoundingClientRect(),t=t0+(e.clientX-b.left-ml)/pw*(t1-t0);let best=rows[0];for(const r of rows)if(Math.abs(Date.parse(r[0])-t)<Math.abs(Date.parse(best[0])-t))best=r;const x=X(Date.parse(best[0]));xh.setAttribute('x1',x);xh.setAttribute('x2',x);xh.setAttribute('visibility','visible');
+   showTip(e,`<b>${esc(new Date(best[0]+'T12:00').toLocaleDateString('en-CA',{weekday:'short',month:'short',day:'numeric'}))}</b><br>${best[1].toLocaleString('en-CA')} bikes docked<br>${best[2].toLocaleString('en-CA')} of them e-bikes<br>${best[4]} stations empty at 4 a.m.`)};
+  hit.onpointerleave=()=>{xh.setAttribute('visibility','hidden');hideTip()};
+ };
+ const ro=new ResizeObserver(draw);ro.observe(svg);
+}
+
+// ---- smoothed contour maps ----
+// Each station's share is spread with a Gaussian kernel (sigma 400 m on the ground) and averaged;
+// cells with no station within roughly 650 m are left blank. Bands are drawn with d3.contours.
+const SIGMA=400/Math.cos(43.7*Math.PI/180),COV=0.25;
+const VIEWS={core:[-79.50,-79.27,43.625,43.725]};
+const merc=(lon,lat)=>[lon*Math.PI/180*6378137,Math.log(Math.tan(Math.PI/4+lat*Math.PI/360))*6378137];
+const PLACES=[ // [name, lat, lon, 1 = central view, 2 = whole network]
+ ['Union',43.6455,-79.3806,1],['The Annex',43.6700,-79.4050,1],
+ ['Liberty Village',43.6380,-79.4200,1],['Parkdale',43.6400,-79.4370,1],['High Park',43.6465,-79.4637,1],['The Junction',43.6655,-79.4680,1],
+ ['Little Italy',43.6550,-79.4150,1],['Leslieville',43.6630,-79.3320,1],['Riverdale',43.6690,-79.3520,1],['Danforth',43.6790,-79.3450,1],
+ ['Distillery',43.6503,-79.3596,1],['Yonge & Eglinton',43.7065,-79.3985,1],['St. Clair W',43.6820,-79.4250,1],['Rosedale',43.6800,-79.3790,1],
+ ['Davenport',43.6720,-79.4450,1],['Port Lands',43.6440,-79.3350,1],['Bloor & Dufferin',43.6600,-79.4350,1],
+ ['Downtown',43.6500,-79.3830,2],['North York',43.7680,-79.4130,2],['Scarborough',43.7730,-79.2570,2],['Etobicoke',43.6450,-79.5200,2],
+ ['East York',43.6910,-79.3280,2],['York',43.6900,-79.4800,2],['Don Mills',43.7350,-79.3400,2]];
+function viewBox(z){
+ if(z==='all'){let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;for(let i=0;i<S;i++){x0=Math.min(x0,ST.x[i]);x1=Math.max(x1,ST.x[i]);y0=Math.min(y0,ST.y[i]);y1=Math.max(y1,ST.y[i])}const p=1500;return[x0-p,x1+p,y0-p,y1+p]}
+ const v=VIEWS[z],a=merc(v[0],v[2]),b=merc(v[1],v[3]);return[a[0],b[0],a[1],b[1]];
+}
+function surface(meas,mo,dt,h,cmp,vb,W,Hh,cell){
+ const nx=Math.ceil(W/cell)+1,ny=Math.ceil(Hh/cell)+1,num=new Float32Array(nx*ny),den=new Float32Array(nx*ny);
+ const mpp=(vb[1]-vb[0])/W,sig=SIGMA/mpp/cell,rad=Math.ceil(3*sig),inv=1/(2*sig*sig);
+ for(let i=0;i<S;i++){
+  const a=sv(meas,mo,dt,h,i);if(a===255)continue;let val=a;
+  if(cmp){const b=sv(meas,cmp,dt,h,i);if(b===255)continue;val=a-b}
+  const gx=(ST.x[i]-vb[0])/mpp/cell-.5,gy=(vb[3]-ST.y[i])/mpp/cell-.5;
+  if(gx<-rad||gy<-rad||gx>nx+rad||gy>ny+rad)continue;
+  const y0=Math.max(0,Math.floor(gy-rad)),y1=Math.min(ny-1,Math.ceil(gy+rad)),x0=Math.max(0,Math.floor(gx-rad)),x1=Math.min(nx-1,Math.ceil(gx+rad));
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const d2=(x-gx)**2+(y-gy)**2;if(d2>rad*rad)continue;const w=Math.exp(-d2*inv),k=y*nx+x;num[k]+=w*val;den[k]+=w}
+ }
+ const out=new Float64Array(nx*ny);for(let k=0;k<out.length;k++)out[k]=den[k]>COV?num[k]/den[k]:-9999;
+ return {nx,ny,out,cell};
+}
+const ink=()=>getComputedStyle(document.body).color,bgc=()=>getComputedStyle(document.body).backgroundColor;
+function render(cv,meas,opts={}){
+ const zoom=opts.zoom||state.zoom,vb=viewBox(zoom),asp=(vb[3]-vb[2])/(vb[1]-vb[0]);
+ const W=cv.clientWidth||300,Hh=Math.round(W*asp),dpr=devicePixelRatio||1;
+ if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(Hh*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(Hh*dpr);cv.style.height=Hh+'px'}
+ const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,Hh);
+ const sx=W/(vb[1]-vb[0]),X=x=>(x-vb[0])*sx,Y=y=>(vb[3]-y)*sx;
+ if(!opts.nobase){const im=imgs[dark()?'dark':'light'];if(im.complete&&im.naturalWidth){const e=EXT;c.drawImage(im,X(e[0]),Y(e[3]),(e[1]-e[0])*sx,(e[3]-e[2])*sx)}}
+ const cmpM=opts.cmp??state.cmp;
+ if(!SV[meas]||(cmpM&&!SV[meas])){c.fillStyle=ink();c.font='14px Archivo,system-ui';c.fillText('Loading…',12,22);loadM(meas).then(drawMaps);return}
+ const cell=opts.cell||3,mo=opts.month||state.month,dt=opts.dt??state.dt,h=opts.hour??state.hour;
+ const sf=surface(meas,mo,dt,h,cmpM,vb,W,Hh,cell);
+ const ramp=meas==='full'||meas==='lowdock'?BLUE:RED;
+ const T=cmpM?[-9998,...DBR]:[5,...BREAKS.slice(1)],C=cmpM?DIV:ramp.slice(1);
+ const gen=d3.contours().size([sf.nx,sf.ny]).smooth(true);
+ const bands=T.map(t=>gen.contour(sf.out,t)),cov=gen.contour(sf.out,-9998);
+ // fills: opaque on an offscreen layer, then laid over the basemap at one opacity
+ const off=cv._off||(cv._off=document.createElement('canvas'));off.width=cv.width;off.height=cv.height;
+ const o=off.getContext('2d');o.setTransform(dpr*cell,0,0,dpr*cell,0,0);const po=d3.geoPath(null,o);
+ bands.forEach((b,k)=>{o.beginPath();po(b);o.fillStyle=C[k];o.fill()});
+ c.save();c.setTransform(1,0,0,1,0,0);c.globalAlpha=opts.nobase?1:state.op/100;c.drawImage(off,0,0);c.restore();
+ // boundaries
+ c.save();c.setTransform(dpr*cell,0,0,dpr*cell,0,0);const pc=d3.geoPath(null,c);
+ if(!opts.nobase){
+  bands.forEach((b,k)=>{if(cmpM&&k===0)return;c.beginPath();pc(b);c.strokeStyle=C[k];c.globalAlpha=.95;c.lineWidth=1.2/cell;c.stroke()});
+  c.beginPath();pc(cov);c.setLineDash([3/cell,3/cell]);c.strokeStyle=ink();c.globalAlpha=.45;c.lineWidth=1/cell;c.stroke();c.setLineDash([]);
+ }
+ c.restore();
+ if(!opts.nobase){
+  // station dots and place names
+  c.fillStyle=ink();c.globalAlpha=.35;
+  for(let i=0;i<S;i++){const x=X(ST.x[i]),y=Y(ST.y[i]);if(x<0||y<0||x>W||y>Hh)continue;c.beginPath();c.arc(x,y,1.3,0,7);c.fill()}
+  c.globalAlpha=1;c.font='600 12px Archivo,system-ui,sans-serif';c.textAlign='center';c.lineJoin='round';
+  for(const [n,la,lo,t] of PLACES){if((zoom==='core')!==(t===1))continue;const [mx,my]=merc(lo,la),x=X(mx),y=Y(my);if(x<20||x>W-20||y<10||y>Hh-6)continue;
+   c.strokeStyle=bgc();c.lineWidth=3.5;c.strokeText(n,x,y);c.fillStyle=ink();c.fillText(n,x,y)}
+ }
+ cv._sf=sf;cv._vb=vb;cv._sx=sx;
+}
+const LABEL={empty:'No bikes',low:'2 or fewer bikes',no_ebike:'No e-bikes',full:'No docks',lowdock:'2 or fewer docks'};
+function drawMaps(){
+ if(!ST)return;
+ const dk=dark();RED=dk?REDD:REDL;BLUE=dk?BLUED:BLUEL;
+ render($('cb'),state.bm);render($('cd'),state.dm);
+ const sfx=state.cmp?` · change, ${mname(state.month)} vs ${mname(state.cmp)}`:'';
+ $('bt').textContent=LABEL[state.bm]+sfx;$('dt').textContent=LABEL[state.dm]+sfx;
+ legend($('lb'),RED,!!state.cmp);legend($('ld'),BLUE,!!state.cmp);
+ $('hourOut').textContent=hh(state.hour);
+}
+for(const [id,mk] of [['cb','bm'],['cd','dm']]){
+ const cv=$(id);
+ cv.addEventListener('pointermove',e=>{
+  if(!cv._sf)return;const b=cv.getBoundingClientRect(),px=e.clientX-b.left,py=e.clientY-b.top,vb=cv._vb,sx=cv._sx,sf=cv._sf;
+  const k=Math.round(py/sf.cell-.5)*sf.nx+Math.round(px/sf.cell-.5),area=sf.out[k];
+  let best=-1,bd=144;for(let i=0;i<S;i++){const d=((ST.x[i]-vb[0])*sx-px)**2+((vb[3]-ST.y[i])*sx-py)**2;if(d<bd){bd=d;best=i}}
+  if(!(area>-9998)&&best<0){hideTip();return}
+  const m=state[mk],fmt=v=>state.cmp?`${v>0?'+':''}${Math.round(v)} pts`:`${Math.round(v)}%`;
+  let html=`<b>${LABEL[m]}</b><br>${esc(mname(state.month))}${state.cmp?' vs '+esc(mname(state.cmp)):''}, ${state.dt?'weekends':'weekdays'}, ${hh(state.hour)}`;
+  if(area>-9998)html+=`<br>This area: ${fmt(area)} of the time`;
+  if(best>=0){const a=sv(m,state.month,state.dt,state.hour,best),c2=state.cmp?sv(m,state.cmp,state.dt,state.hour,best):0;
+   html+=`<br><span style="color:var(--mute)">Nearest station</span><br>${esc(ST.name[best])} (${ST.cap[best]} docks): `+(a===255||c2===255?'no data':fmt(a-(state.cmp?c2:0)))}
+  showTip(e,html)});
+ cv.addEventListener('pointerleave',hideTip);
+}
+const ro2=new ResizeObserver(()=>{drawMaps();smalls()});ro2.observe($('map'));
+const redrawAll=()=>{drawMaps();smalls();if(D)heat()};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',redrawAll);
+new MutationObserver(redrawAll).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+function seg(id,key,after){const el=$(id);el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;state[key]=/^\d$/.test(b.dataset.v)?+b.dataset.v:b.dataset.v;for(const x of el.children)x.setAttribute('aria-pressed',x===b);after()})}
+seg('days','dt',drawMaps);seg('zoom','zoom',drawMaps);seg('smm','smm',smalls);seg('hm','hm',heat);
+for(const k of['month','bm','dm','cmp'])$(k).addEventListener('change',e=>{state[k]=e.target.value;drawMaps()});
+$('hour').addEventListener('input',e=>{state.hour=+e.target.value;drawMaps()});
+$('op').addEventListener('input',e=>{state.op=+e.target.value;drawMaps()});
+let timer=null;
+$('play').addEventListener('click',()=>{if(timer){clearInterval(timer);timer=null;$('play').textContent='Play';return}
+ $('play').textContent='Pause';timer=setInterval(()=>{state.hour=(state.hour+1)%24;$('hour').value=state.hour;drawMaps()},matchMedia('(prefers-reduced-motion: reduce)').matches?1500:700)});
+
+function smalls(){
+ if(!ST||!SV.empty||!SV.full)return;
+ const months=['2026-04','2026-07','2026-10','2026-11','2026-12'].filter(m=>ST.months.includes(m)),hours=[6,9,12,15,18,21],el=$('sm');
+ if(!el.children.length){el.innerHTML='<div></div>'+hours.map(h=>`<div class="h">${hh(h)}</div>`).join('')+months.map(m=>`<div class="m">${esc(mname(m))}</div>`+hours.map(h=>`<canvas data-m="${m}" data-h="${h}"></canvas>`).join('')).join('')}
+ for(const cv of el.querySelectorAll('canvas'))render(cv,state.smm,{month:cv.dataset.m,hour:+cv.dataset.h,dt:0,cmp:'',zoom:'core',nobase:true,cell:2});
+ legend($('lsm'),state.smm==='full'?BLUE:RED,false);
+}
+
+function rings(){
+ const groups=[['am','9–11 a.m.'],['pm','5–7 p.m.']];
+ $('rings').innerHTML=groups.map(([k,lab])=>`<div><h3 style="margin:0 0 8px;font-size:17px">${lab}</h3><div class="ring">`+D.rings.map(r=>{const n=r[k]['2026-11'][0],d=r[k]['2026-12'][0];
+  return `<div>${esc(r.ring)}<br><span class="small mute">${r.stations} stations</span></div><div><div class="bar" style="width:${n*1.6}%"><span>${n.toFixed(0)}%</span></div><div class="bar dec" style="width:${d*1.6}%;margin-top:3px"><span>${d.toFixed(0)}%</span></div></div>`}).join('')+'</div></div>').join('');
+ const r=D.rings,full=(i,m)=>r[i].am[m][1];
+ $('ringnote').textContent=`Downtown docks loosened: within 2 km of Union, weekday mornings with no free docks fell from ${full(0,'2026-11').toFixed(0)}% in November to ${full(0,'2026-12').toFixed(0)}% in December, because fewer bikes are arriving.`;
+}
+
+function heat(){
+ const k=state.hm,ramp=k==='full'?BLUE:RED,el=$('heat');
+ const HB=k==='full'?[3,5,7,9,11]:[16,19,22,25,28],labs=['<'+HB[0]+'%'].concat(HB.slice(0,-1).map((b,i)=>b+'–'+HB[i+1]),[HB[4]+'%+']);
+ const hcls=v=>{let i=0;while(i<5&&v>=HB[i])i++;return i};
+ let s='<div></div>'+Array.from({length:24},(_,h)=>`<div class="hl">${h%3?'':h}</div>`).join('');
+ for(const m of D.months){s+=`<div class="lab">${MN[+m.slice(5)-1]}</div>`+D.heat[m][k].map((v,h)=>`<div data-t="${esc(mname(m))}, ${hh(h)}: ${v}% of stations" style="background:${ramp[hcls(v)]}"></div>`).join('')}
+ el.innerHTML=s;
+ $('lh').innerHTML=ramp.map((c,i)=>`<div><i style="background:${c}"></i>${labs[i]}</div>`).join('');
+ el.onpointermove=e=>{const t=e.target.dataset?.t;t?showTip(e,`<b>${t}</b>`):hideTip()};el.onpointerleave=hideTip;
+}
+}
+</script>
+</body>

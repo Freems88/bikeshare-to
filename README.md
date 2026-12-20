@@ -28,4 +28,12 @@ Search by name, filter by failure rate, click any station for both numbers.
 
 Data is regenerated from the poller's SQLite archive into `reliability/data.json`.
 
+## [Where Bike Share Toronto runs dry](https://freems88.github.io/astro-map/runs-dry/)
+
+Contour maps of where stations have no bikes or no free docks, by hour of day,
+weekday or weekend, and month, from every 10-minute snapshot of 22 Feb–19 Dec
+2026. Also tracks the winter drop in the fleet (e-bikes stop showing as
+available in December) and how emptiness changes with distance from Union.
+A snapshot, not live: regenerated from the poller's archive.
+
 Extracted from [BikeGone](https://github.com/Freems88/BikeGone).
