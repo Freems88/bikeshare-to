@@ -4,7 +4,7 @@ Static pages built from the public
 [GBFS feeds](https://toronto.publicbikesystem.net/customer/gbfs/v2/gbfs.json)
 and from a continuous local poll of them. No build step, no server.
 
-## [Where the ASTROs are](https://freems88.github.io/astro-map/)
+## [Where the ASTROs are](https://freems88.github.io/bikeshare-to/)
 
 Live map of the **ASTRO** pilot e-bikes — the newest type in the fleet, a few
 dozen bikes against ~1,300 EFIT and ~6,300 ICONIC, and the only one rated to
@@ -17,7 +17,7 @@ seconds.
   published in the public feed, so a charging dock is the only charge signal
   there is
 
-## [Dock Roulette](https://freems88.github.io/astro-map/reliability/)
+## [Dock Roulette](https://freems88.github.io/bikeshare-to/reliability/)
 
 How often each station **fails you**: empty when you want a bike (weekday
 07:00–09:59) or full when you want to park (weekday 16:00–18:59). Built from
@@ -28,7 +28,7 @@ Search by name, filter by failure rate, click any station for both numbers.
 
 Data is regenerated from the poller's SQLite archive into `reliability/data.json`.
 
-## [Where Bike Share Toronto runs dry](https://freems88.github.io/astro-map/runs-dry/)
+## [Where Bike Share Toronto runs dry](https://freems88.github.io/bikeshare-to/runs-dry/)
 
 Contour maps of where stations have no bikes or no free docks, by hour of day,
 weekday or weekend, and month, from every 10-minute snapshot of 22 Feb–19 Dec
