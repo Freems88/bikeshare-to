@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Where Bike Share Toronto runs dry</title>
-<meta name="description" content="Where and when Bike Share Toronto stations sit with no bikes or no free docks, by hour, weekday or weekend, and month of 2026.">
+<meta name="description" content="Where and when Bike Share Toronto stations sit with no bikes or no free docks, by hour, weekday or weekend, and month of 2026, with bikes available by type and overnight restocking.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400;62..125,600;112,800&display=swap" rel="stylesheet">
 <style>
@@ -34,6 +34,7 @@ select,button{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);
 button{cursor:pointer;font-weight:600}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .seg{display:flex}.seg button+button{border-left:0}
+.seg.wrap{flex-wrap:wrap}.seg.wrap button{border-left:1.5px solid var(--ink);margin:0 -1.5px -1.5px 0}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .hour{display:flex;align-items:center;gap:10px;flex:1 1 300px}
 .hour input{flex:1;accent-color:var(--red);height:44px}
@@ -63,10 +64,17 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .heat .lab{height:auto;color:var(--mute);display:flex;align-items:center}
 .heat .hl{height:auto;color:var(--mute);text-align:center}
 svg text{fill:var(--mute);font:12px Archivo,system-ui,sans-serif}
-#daily{width:100%;height:300px;display:block}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px}
+.tgrid h3{margin:0 0 4px;font-size:17px}
+.tsvg{width:100%;height:260px;display:block}
 details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 ul{padding-left:1.2em;max-width:72ch}li{margin-bottom:6px}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+.kicker{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--red);margin:0 0 6px}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px}
+.dgrid h3{font-size:17px;margin:0 0 4px;line-height:1.25}
+#hubc{width:100%;height:250px;display:block}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 </head>
@@ -74,20 +82,26 @@ ul{padding-left:1.2em;max-width:72ch}li{margin-bottom:6px}
 <main>
 <header>
 <h1>December took 1,850 bikes off the street, and the neighbourhoods around downtown run dry by 10 a.m.</h1>
-<p class="lede">E-bikes stopped showing up as available in early December, as they did last winter. The network now has about 1,250 fewer e-bikes and 600 fewer classic bikes than in November. Weekday mornings show it most. Downtown stations still have bikes, but the residential ring 2–12 km out empties: at 10 a.m. the Annex has no bikes 66% of the time, up from 51% in November, and Bloor and Dufferin 59%, up from 35%.</p>
+<p class="lede">Bike Share Toronto stations sit empty more often in December than at any point this year, and the shortage falls on the residential ring 2–12 km from Union, not the core. At 10 a.m. on weekdays the Annex has no bikes 66% of the time, up from 51% in November; Bloor and Dufferin 59%, up from 35%. Riding usually falls in winter, so the cause is supply: about 1,250 fewer e-bikes and 600 fewer classic bikes are available than in November, and overnight restocking is down 70–90%.</p>
 <div class="figs" id="figs"><div class="fig"><b>…</b><span>Loading station history</span></div></div>
 <p class="small mute">Every 10-minute snapshot of all ~1,090 stations, 22 Feb to 19 Dec 2026, from the public GBFS feed. "Empty" means 0 bikes available; "full" means 0 free docks.</p>
 </header>
 
 <section>
-<h2>E-bikes went in early December, classic bikes thinned too</h2>
-<p class="mute small">Bikes docked across the network at 4 a.m. each day, before the morning rush. Hover for the day. The gap in late August is a polling outage.</p>
-<svg id="daily" role="img" aria-label="Daily overnight bike count, total and e-bikes, February to December 2026"></svg>
+<p class="kicker">1 · When</p>
+<h2>December mornings are the emptiest of the year</h2>
+<p>Across the year, empty stations peak on weekday mornings, when riders head downtown and the bikes go with them. December's peak is the highest of the record: at 10 a.m. on weekdays 30% of stations have no bikes, against 24% in November and a previous high of 27% in September.</p>
+<p class="mute small">Share of all stations with no bikes, weekdays, by month and hour. Feb covers the 22nd onward, Dec the 1st to 19th.</p>
+<div class="seg" id="hm" style="margin:8px 0 12px"><button data-v="empty" aria-pressed="true">No bikes</button><button data-v="full" aria-pressed="false">No docks</button></div>
+<div class="scroll"><div class="heat" id="heat"></div></div>
+<div class="legend" id="lh"></div>
 </section>
 
 <section id="map">
+<p class="kicker">2 · Where</p>
 <h2>Where it runs dry, hour by hour</h2>
-<p class="mute small">Colour is the share of 10-minute snapshots in that hour when stations in the area had no bikes (left) or no free docks (right). Each station's figure is blended with its neighbours' over about 400 m and split into bands, so the edges are approximate. Areas with no station within about 650 m are left clear; the dashed line marks the edge of coverage, and the dots are stations. Pick "Change vs." to compare two months in percentage points.</p>
+<p>The shortage is not spread evenly. Play through a weekday: through the morning, emptiness spreads across the neighbourhoods north and west of downtown while docks in the core fill up. Use "Change vs." to see what December added on top of November.</p>
+<p class="mute small">Colour is the share of 10-minute snapshots in that hour when stations in the area had no bikes (left) or no free docks (right): no fill where they nearly always had some, darkest where they were most often out. Each station's figure is blended with its neighbours' over about 400 m and split into bands, so the edges are approximate. Areas with no station within about 650 m are left clear; the dashed line marks the edge of coverage, and the dots are stations.</p>
 <div class="controls">
  <label>Month<select id="month"></select></label>
  <label>Days<span class="seg" id="days"><button data-v="0" aria-pressed="true">Weekdays</button><button data-v="1" aria-pressed="false">Weekends</button></span></label>
@@ -103,46 +117,73 @@ ul{padding-left:1.2em;max-width:72ch}li{margin-bottom:6px}
  <div class="map"><h3 id="dt">No docks</h3><canvas id="cd" aria-label="Map of stations without docks"></canvas><div class="legend" id="ld"></div></div>
 </div>
 <p class="small mute" style="margin-top:8px">Basemap: Esri, HERE, Garmin, © OpenStreetMap contributors.</p>
-</section>
-
-<section>
-<h2>Across the day and the seasons at a glance</h2>
-<p class="mute small">The same weekday maps, central view, every three hours for five months, without the basemap. Switch between bikes and docks.</p>
+<h3 style="margin:26px 0 4px;font-size:17px">Across the day and the seasons at a glance</h3>
+<p class="mute small">The same weekday maps, central view, every three hours for five months, without the basemap.</p>
 <div class="seg" id="smm" style="margin:8px 0 12px"><button data-v="empty" aria-pressed="true">No bikes</button><button data-v="full" aria-pressed="false">No docks</button></div>
 <div class="scroll"><div class="grid" id="sm" style="min-width:620px"></div></div>
 <div class="legend" id="lsm"></div>
 </section>
 
 <section>
-<h2>The inner ring takes the hit</h2>
-<p class="mute small">Weekday share of snapshots with no bikes, by straight-line distance from Union Station. November against December so far.</p>
+<h2>The ring 2–12 km out takes the hit</h2>
+<p>Measured by distance from Union, December adds about 3 points of emptiness in the core and 9–12 points 4–12 km out. Out there it barely eases by evening: 7–12 km from Union, stations are empty 35% of the time at 5–7 p.m., as often as in the morning.</p>
+<p class="mute small">Weekday share of snapshots with no bikes, by straight-line distance from Union Station. November against 1–19 December.</p>
 <div class="key"><span><i style="background:var(--grey)"></i>November</span><span><i style="background:var(--red)"></i>December 1–19</span></div>
 <div class="rings" id="rings"></div>
 <p class="small mute" id="ringnote"></p>
 </section>
 
 <section>
-<h2>December mornings are the emptiest of the year</h2>
-<p class="mute small">Share of all stations with no bikes, weekdays, by month and hour. Feb covers the 22nd onward, Dec the 1st to 19th.</p>
-<div class="seg" id="hm" style="margin:8px 0 12px"><button data-v="empty" aria-pressed="true">No bikes</button><button data-v="full" aria-pressed="false">No docks</button></div>
-<div class="scroll"><div class="heat" id="heat"></div></div>
-<div class="legend" id="lh"></div>
+<p class="kicker">3 · Why</p>
+<h2>Fewer bikes on the street, and fewer deliveries</h2>
+<p>Riding usually falls in December, which on its own would mean <i>fewer</i> empty stations. Emptiness rose anyway, so the change is on the supply side. Two parts of it can be measured from the feed: how many bikes are available, and how many are restocked overnight.</p>
+
+<h3 style="margin:18px 0 4px;font-size:19px">E-bikes leave for the winter, and classic bikes thin out</h3>
+<p>About 1,375 e-bikes were available overnight in November and about 140 over 13–19 December, falling below 100 by the 19th: the same low level as February and March, before they returned from April. Classic bikes fell by about 600 over the same weeks (6,810 to 6,220), consistent with a winter maintenance pull: the operator, the Toronto Parking Authority, has said its fleet maintenance is concentrated in winter, with about 73% of the fleet in service on one day in February 2024 (<a href="https://torontomike.com/2024/02/bikeshareto">reported by Toronto Mike</a>). That fits, but it is not a confirmation for 2026.</p>
+<p class="mute small">Bikes available to rent each day. The solid line is 4 a.m., when nearly every bike in service sits in a dock, so it tracks how many are on the street. The thin line is the average from 10 a.m. to 6 p.m.; the space between the two is bikes out on rides. Each type has its own scale. The feed counts only bikes that can be rented, so it cannot separate e-bikes taken off the street from e-bikes left docked but disabled in the cold. The gap in late August is a polling outage.</p>
+<div class="tgrid">
+ <div><h3>Classic bikes</h3><svg id="tMech" class="tsvg" role="img" aria-label="Classic bikes available each day, overnight and daytime, February to December 2026"></svg></div>
+ <div><h3>E-bikes</h3><svg id="tEb" class="tsvg" role="img" aria-label="E-bikes available each day, overnight and daytime, February to December 2026"></svg></div>
+</div>
+<div class="key" style="margin-top:8px"><span><i style="background:var(--ink);height:3px;vertical-align:3px"></i>4 a.m. (in service)</span><span><i style="background:var(--mute);height:1px;vertical-align:3px"></i>10 a.m.–6 p.m. average (docked)</span></div>
+
+<h3 style="margin:26px 0 4px;font-size:19px">Overnight restocking falls 70–90% from November</h3>
+<p>Between 1 and 5 a.m. almost nobody rides, so a station gaining several bikes in one poll is nearly always a van. Restocking measured this way peaks in summer and falls through the autumn; by 10–19 December it is back near late-winter levels.</p>
+<p class="small mute">Bikes added between 1 and 5 a.m. in single-poll jumps of at least the chosen size. A fixed cut-off treats stations unevenly: four bikes is a big delivery at a 12-dock station and routine at a 40-dock hub, so the count is shown at absolute steps and at steps relative to each station's docks. The small steps can pick up the odd late-night rider in summer; the large ones cannot, and show the same pattern. Dec 1–9 had most e-bikes still out; Dec 10–19 did not.</p>
+<div class="seg wrap" id="rstep" style="margin:8px 0 10px"></div>
+<div class="key"><span><i style="background:var(--grey)"></i>Whole network</span><span><i style="background:var(--red)"></i>Stations 4–12 km from Union</span></div>
+<div class="ring" id="night"></div>
+<p class="small mute" id="nightnote" style="margin-top:8px"></p>
+</section>
+
+<section id="drops">
+<p class="kicker">4 · For riders</p>
+<h2>A longer walk, and daytime deliveries that don't reach the ring</h2>
+<p>An empty station sends riders looking for the next one. How far that is, and whether a fresh delivery nearby gets used, both depend on where you are.</p>
+<div class="dgrid">
+ <div><h3>An empty station often means a long walk</h3>
+ <p class="small mute">Weekdays at 10 a.m.: share of empty stations whose nearest station with 2 or more bikes is over 500 m away, by distance from Union.</p>
+ <div class="key"><span><i style="background:var(--grey)"></i>November</span><span><i style="background:var(--red)"></i>December 1–19</span></div>
+ <div class="ring" id="walk"></div></div>
+ <div><h3>Delivered bikes go fast downtown, and sit further out</h3>
+ <p class="small mute">After a daytime delivery (6 a.m.–9 p.m.), the extra bikes still at the station compared with the same station on similar days without one, as a share of the delivery. Split by whether the stations within 600 m were mostly empty or all had bikes.</p>
+ <div style="display:flex;flex-wrap:wrap;gap:8px 16px;margin:6px 0 8px">
+  <span class="seg" id="hstep"></span>
+  <span class="seg" id="hzone"><button data-v="&lt;4" aria-pressed="true">Within 4 km of Union</button><button data-v="4-12" aria-pressed="false">4–12 km</button></span>
+ </div>
+ <svg id="hubc" role="img" aria-label="Share of delivered bikes still at the station over four hours, by the state of nearby stations"></svg></div>
+</div>
+<p id="dropsum" style="margin-top:14px"></p>
+<details><summary>How this is measured, and its limits</summary><ul id="dropnotes"></ul></details>
 </section>
 
 <section>
-<h2>Why there are fewer bikes: three likely causes, one measurable</h2>
+<h2>What this does and does not show</h2>
 <ul>
-<li><b>E-bikes stopped showing as available.</b> This is measured: about 1,375 docked overnight in November, about 140 now. Last February and March sat at about 90, and they came back from late March. The feed counts only bikes that can be rented, so it cannot tell e-bikes taken off the street from e-bikes left docked but flat or disabled in the cold. I found no official notice of a winter e-bike pull.</li>
-<li><b>Classic bikes pulled for maintenance.</b> Classic bikes fell by about 600 (6,810 → 6,220 overnight), the pattern you would expect from a winter maintenance pull. The operator, the Toronto Parking Authority, said in early 2024 that its fleet maintenance is concentrated in winter, and that about 73% of the fleet was in service on one day that February (<a href="https://torontomike.com/2024/02/bikeshareto">reported by Toronto Mike</a>). That is a plausible match, not a confirmation for 2026.</li>
-<li><b>Less rebalancing.</b> Possible, but the availability feed cannot show it. Van moves are indistinguishable from riders here; the books only balance once the City publishes trip data, which lags by months. Until then, emptiness rising while December riding falls is consistent with less restocking, but also with the smaller fleet alone.</li>
-</ul>
-<h2 style="margin-top:22px">What this does and does not show</h2>
-<ul>
-<li>It shows <b>where and when</b> stations sit empty or full. It does not show why: a station can be empty because riders drained it or because nobody restocked it.</li>
-<li>December's share mixes the first nine days, when most e-bikes were still out, with the ten days after. Weekday 10 a.m. emptiness was already 31% on 1–9 Dec, against 24% in November. The fleet shrank before the e-bikes finished leaving, so this is not only an e-bike story.</li>
-<li>Riding drops in December, which on its own would mean <i>fewer</i> empty stations. Emptiness went up anyway, which points at supply.</li>
-<li>The feed only reports classic vs e-bike, not models, and counts only bikes available to rent (disabled bikes are excluded).</li>
-<li>Next to test: whether a few large drops at hub stations would spread out to their neighbours. Emptiness that covers whole areas, as around the Annex here, suggests a single hub would drain before the bikes reached the surrounding stations.</li>
+<li>It shows <b>where and when</b> stations sit empty or full. A single station can be empty because riders drained it or because nobody restocked it; the supply measures above apply to the network, not to any one station.</li>
+<li>December's figures mix the first nine days, when most e-bikes were still out, with the ten days after. Weekday 10 a.m. emptiness was already 31% on 1–9 December, against 24% in November. The fleet shrank before the e-bikes finished leaving, so this is not only about e-bikes.</li>
+<li>Restocking is only counted overnight. In the daytime a van drop looks much like a run of riders returning bikes, so daytime vans cannot be counted reliably and may make up some of the gap.</li>
+<li>The feed reports classic vs e-bike only, not models (ICONIC, EFIT, ASTRO), and counts only bikes available to rent.</li>
 </ul>
 </section>
 </main>
@@ -151,6 +192,7 @@ ul{padding-left:1.2em;max-width:72ch}li{margin-bottom:6px}
 <script>
 {
 const $=id=>document.getElementById(id);
+const DV='?v=20261220'; // bump when the data files change, so cached copies are not mixed with a new page
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const mname=m=>MN[+m.slice(5)-1]+(m.endsWith('02')?' (22–28)':m.endsWith('12')?' (1–19)':'');
@@ -163,8 +205,11 @@ const hideTip=()=>tip.style.display='none';
 const BREAKS=[5,15,30,50,70];
 const REDL=['','#f7b3a8','#f07a66','#e4002b','#a3001f','#5c0012'];
 const BLUEL=['','#9dc8f7','#519ced','#2370cd','#0f4a96','#082a57'];
-const REDD=['','#7a1a2a','#b3122f','#e8243f','#ff6a7e','#ffc2cb'];
-const BLUED=['','#1a467f','#2266bd','#3c8ff0','#86bef7','#d3e6fc'];
+// Same direction in both themes: no fill where bikes (or docks) are nearly always there, darkest where
+// they are most often missing. The dark theme's top steps are a touch brighter so they still read
+// against the dark basemap, but they never get lighter than the step below.
+const REDD=['','#f7b3a8','#f07a66','#e4002b','#b8001f','#860016'];
+const BLUED=['','#9dc8f7','#519ced','#2370cd','#1655a8','#0d3c7c'];
 let RED=REDL,BLUE=BLUEL;
 const DBR=[-15,-7,-2,2,7,15];
 const DIV=['#1757ac','#519ced','#b6d5f8','rgba(150,150,150,.35)','#f9c4bb','#f27a6b','#c8001f'];
@@ -184,11 +229,11 @@ const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dar
 const pending={};
 function loadM(m){
  if(SV[m]||pending[m])return pending[m]||Promise.resolve();
- return pending[m]=fetch('st_'+m+'.json').then(r=>r.json()).then(j=>{const b=atob(j.v),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);SV[m]=a;delete pending[m]});
+ return pending[m]=fetch('st_'+m+'.json'+DV).then(r=>r.json()).then(j=>{const b=atob(j.v),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);SV[m]=a;delete pending[m]});
 }
 const sv=(m,mo,dt,h,i)=>SV[m][((ST.months.indexOf(mo)*2+dt)*24+h)*S+i];
 
-Promise.all([fetch('data.json').then(r=>r.json()),fetch('stations.json').then(r=>r.json())]).then(([d,st])=>{
+Promise.all([fetch('data.json'+DV).then(r=>r.json()),fetch('stations.json'+DV).then(r=>r.json())]).then(([d,st])=>{
  D=d;ST=st;S=st.x.length;
  state.month=d.months[d.months.length-1];
  $('month').innerHTML=d.months.map(m=>`<option value="${m}">${mname(m)}</option>`).join('');$('month').value=state.month;
@@ -209,27 +254,29 @@ function figs(){
  ].map(([b,s])=>`<div class="fig"><b>${b}</b><span>${s}</span></div>`).join('');
 }
 
+// one panel per bike type, own scale; rows of D.types are [date, classic 4am, ebike 4am, classic day, ebike day]
 function daily(){
- const svg=$('daily');
- const draw=()=>{
-  const W=svg.clientWidth,Hh=svg.clientHeight,ml=46,mr=70,mt=10,mb=26,pw=W-ml-mr,ph=Hh-mt-mb;
-  const rows=D.daily,t0=Date.parse(rows[0][0]),t1=Date.parse(rows[rows.length-1][0]);
-  const X=t=>ml+(t-t0)/(t1-t0)*pw,Y=v=>mt+ph-v/9000*ph;
-  let g='';for(let y=0;y<=9000;y+=1500)g+=`<line x1="${ml}" x2="${ml+pw}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--hair)"/><text x="${ml-6}" y="${Y(y)+4}" text-anchor="end">${y.toLocaleString('en-CA')}</text>`;
-  for(let m=2;m<=12;m++){const t=Date.parse(`2026-${String(m).padStart(2,'0')}-01`);if(t<t0)continue;g+=`<text x="${X(t)}" y="${Hh-6}" text-anchor="middle">${MN[m-1]}</text><line x1="${X(t)}" x2="${X(t)}" y1="${mt+ph}" y2="${mt+ph+4}" stroke="var(--grey)"/>`}
-  const path=k=>{let s='',prev=null;for(const r of rows){const t=Date.parse(r[0]);s+=(prev&&t-prev>1.5*864e5?'M':s?'L':'M')+X(t).toFixed(1)+','+Y(r[k]).toFixed(1);prev=t}return s};
-  const last=rows[rows.length-1];
-  g+=`<line x1="${ml}" x2="${ml+pw}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--grey)"/>`;
-  g+=`<path d="${path(1)}" fill="none" stroke="var(--ink)" stroke-width="2"/><path d="${path(2)}" fill="none" stroke="var(--red)" stroke-width="2"/>`;
-  g+=`<text x="${ml+pw+6}" y="${Y(last[1])+4}" style="fill:var(--ink);font-weight:600">All bikes</text><text x="${ml+pw+6}" y="${Y(last[2])+4}" style="fill:var(--red);font-weight:600">E-bikes</text>`;
-  g+=`<line id="xh" y1="${mt}" y2="${mt+ph}" stroke="var(--mute)" visibility="hidden"/><rect x="${ml}" y="${mt}" width="${pw}" height="${ph}" fill="transparent" id="hit"/>`;
-  svg.innerHTML=g;
-  const hit=svg.querySelector('#hit'),xh=svg.querySelector('#xh');
-  hit.onpointermove=e=>{const b=svg.getBoundingClientRect(),t=t0+(e.clientX-b.left-ml)/pw*(t1-t0);let best=rows[0];for(const r of rows)if(Math.abs(Date.parse(r[0])-t)<Math.abs(Date.parse(best[0])-t))best=r;const x=X(Date.parse(best[0]));xh.setAttribute('x1',x);xh.setAttribute('x2',x);xh.setAttribute('visibility','visible');
-   showTip(e,`<b>${esc(new Date(best[0]+'T12:00').toLocaleDateString('en-CA',{weekday:'short',month:'short',day:'numeric'}))}</b><br>${best[1].toLocaleString('en-CA')} bikes docked<br>${best[2].toLocaleString('en-CA')} of them e-bikes<br>${best[4]} stations empty at 4 a.m.`)};
-  hit.onpointerleave=()=>{xh.setAttribute('visibility','hidden');hideTip()};
+ const rows=D.types,t0=Date.parse(rows[0][0]),t1=Date.parse(rows[rows.length-1][0]);
+ const panel=(svg,kn,kd,lab,col,ymax,step)=>{
+  const draw=()=>{
+   const W=svg.clientWidth,Hh=svg.clientHeight,ml=46,mr=12,mt=10,mb=26,pw=W-ml-mr,ph=Hh-mt-mb;
+   const X=t=>ml+(t-t0)/(t1-t0)*pw,Y=v=>mt+ph-v/ymax*ph;
+   let g='';for(let y=0;y<=ymax;y+=step)g+=`<line x1="${ml}" x2="${ml+pw}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--hair)"/><text x="${ml-6}" y="${Y(y)+4}" text-anchor="end">${y.toLocaleString('en-CA')}</text>`;
+   for(let m=2;m<=12;m++){const t=Date.parse(`2026-${String(m).padStart(2,'0')}-01`);if(t<t0)continue;g+=`<text x="${X(t)}" y="${Hh-6}" text-anchor="middle">${MN[m-1].slice(0,W<380?1:3)}</text><line x1="${X(t)}" x2="${X(t)}" y1="${mt+ph}" y2="${mt+ph+4}" stroke="var(--grey)"/>`}
+   const path=k=>{let s='',prev=null;for(const r of rows){const t=Date.parse(r[0]);s+=(prev&&t-prev>1.5*864e5?'M':s?'L':'M')+X(t).toFixed(1)+','+Y(r[k]).toFixed(1);prev=t}return s};
+   g+=`<line x1="${ml}" x2="${ml+pw}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--grey)"/>`;
+   g+=`<path d="${path(kd)}" fill="none" stroke="${col}" stroke-width="1" opacity=".7"/><path d="${path(kn)}" fill="none" stroke="${col}" stroke-width="2.2"/>`;
+   g+=`<line class="xh" y1="${mt}" y2="${mt+ph}" stroke="var(--mute)" visibility="hidden"/><rect x="${ml}" y="${mt}" width="${pw}" height="${ph}" fill="transparent" class="hit"/>`;
+   svg.innerHTML=g;
+   const hit=svg.querySelector('.hit'),xh=svg.querySelector('.xh');
+   hit.onpointermove=e=>{const b=svg.getBoundingClientRect(),t=t0+(e.clientX-b.left-ml)/pw*(t1-t0);let best=rows[0];for(const r of rows)if(Math.abs(Date.parse(r[0])-t)<Math.abs(Date.parse(best[0])-t))best=r;const x=X(Date.parse(best[0]));xh.setAttribute('x1',x);xh.setAttribute('x2',x);xh.setAttribute('visibility','visible');
+    showTip(e,`<b>${esc(new Date(best[0]+'T12:00').toLocaleDateString('en-CA',{weekday:'short',month:'short',day:'numeric'}))}</b><br>${lab}<br>${best[kn].toLocaleString('en-CA')} available at 4 a.m.<br>${best[kd].toLocaleString('en-CA')} docked on average, 10 a.m.–6 p.m.`)};
+   hit.onpointerleave=()=>{xh.setAttribute('visibility','hidden');hideTip()};
+  };
+  new ResizeObserver(draw).observe(svg);
  };
- const ro=new ResizeObserver(draw);ro.observe(svg);
+ panel($('tMech'),1,3,'Classic bikes','var(--ink)',8000,2000);
+ panel($('tEb'),2,4,'E-bikes','var(--red)',2000,500);
 }
 
 // ---- smoothed contour maps ----
@@ -357,14 +404,68 @@ function rings(){
  $('ringnote').textContent=`Downtown docks loosened: within 2 km of Union, weekday mornings with no free docks fell from ${full(0,'2026-11').toFixed(0)}% in November to ${full(0,'2026-12').toFixed(0)}% in December, because fewer bikes are arriving.`;
 }
 
+function drops(R){
+ const ringsL=[['<2','Downtown (<2 km)'],['2-4','2–4 km'],['4-7','4–7 km'],['7-12','7–12 km'],['12+','12 km +']];
+ const w=R.walk_ring10,pc=v=>Math.round(100*v)+'%';
+ $('walk').innerHTML=ringsL.map(([k,l])=>{const n=w[k+'|2026-11'].over500,d=w[k+'|2026-12'].over500;
+  return `<div>${l}</div><div><div class="bar" style="width:${n*80}%"><span>${pc(n)}</span></div><div class="bar dec" style="width:${d*80}%;margin-top:3px"><span>${pc(d)}</span></div></div>`}).join('');
+ const steps=Object.keys(R.steps),hs={step:steps[0],zone:'<4'};
+ $('hstep').innerHTML=steps.map((s,i)=>`<button data-v="${s}" aria-pressed="${i===0}">${esc(R.steps[s].label)}</button>`).join('');
+ // share of the delivery still there, k = 10-minute steps after the drop (1 = first poll after)
+ const share=(z,grp)=>{const c=R.steps[hs.step].hub_zone[`${z}|neighbours ${grp}`];return c?{v:c.curve.slice(1,26).map(x=>100*x/c.curve[1]),n:c.n,size:c.size}:null};
+ const svg=$('hubc');
+ const draw=()=>{const W=svg.clientWidth,Hh=svg.clientHeight,ml=40,mr=W<420?96:150,mt=10,mb=28,pw=W-ml-mr,ph=Hh-mt-mb;
+  const X=k=>ml+k/24*pw,Y=v=>mt+ph-Math.max(0,Math.min(110,v))/110*ph;let g='';
+  for(let y=0;y<=100;y+=25)g+=`<line x1="${ml}" x2="${ml+pw}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--hair)"/><text x="${ml-6}" y="${Y(y)+4}" text-anchor="end">${y}%</text>`;
+  for(let h=0;h<=4;h++)g+=`<text x="${X(h*6)}" y="${Hh-8}" text-anchor="middle">${h?'+'+h+' h':'drop'}</text>`;
+  const L=[['all stocked','var(--grey)','Nearby stocked'],['mostly empty','var(--red)','Nearby mostly empty']].map(([grp,c,lab])=>({c,lab,r:share(hs.zone,grp)})).filter(o=>o.r);
+  for(const o of L)o.y=Y(o.r.v[24]);
+  // keep the two end labels (two lines each, ~30 px) from overlapping: higher line's label goes up
+  if(L.length===2){const [a,b]=L[0].y<=L[1].y?L:[L[1],L[0]];const gap=32-(b.y-a.y);if(gap>0){a.y-=gap/2;b.y+=gap/2}}
+  for(const o of L){const d=o.r.v.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1)).join('');
+   g+=`<path d="${d}" fill="none" stroke="${o.c}" stroke-width="2.5"/><text x="${X(24)+6}" y="${o.y-4}" style="fill:var(--ink);font-weight:600">${o.lab}</text><text x="${X(24)+6}" y="${o.y+10}">${Math.round(o.r.v[24])}% left · n=${o.r.n}</text>`}
+  svg.innerHTML=g};
+ new ResizeObserver(draw).observe(svg);
+ for(const [id,k] of [['hstep','step'],['hzone','zone']])$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;hs[k]=b.dataset.v;for(const x of $(id).children)x.setAttribute('aria-pressed',x===b);draw()});
+ const gone=(s,z,g)=>{const c=R.steps[s].hub_zone[`${z}|neighbours ${g}`];return Math.round(100*(1-c.curve[24]/c.curve[1]))};
+ const rng=(z,g)=>{const v=steps.map(s=>gone(s,z,g)).sort((a,b)=>a-b);return v[0]===v[v.length-1]?v[0]+'%':v[0]+'–'+v[v.length-1]+'%'};
+ const s4=R.steps[steps[0]].hub_zone,ne=steps.map(s=>R.steps[s].hub_zone['4-12|neighbours mostly empty'].n);
+ $('dropsum').innerHTML=`Within 4 km of Union, when the stations nearby are mostly empty, ${rng('<4','mostly empty')} of a delivery is gone within four hours, against ${rng('<4','all stocked')} when they have bikes: riders walk to where the bikes are. In the 4–12 km ring the delivered bikes mostly stay put (${rng('4-12','mostly empty')} gone even with dry stations nearby), and in December, at 10 a.m. on weekdays, more than half of the empty stations there have no bike within 500 m. Both hold at each drop size tested. Daytime deliveries out there are rare (${Math.min(...ne)}–${Math.max(...ne)} with mostly empty neighbours in ten months), so that ring is restocked mainly overnight.`;
+ const a=R.steps.a10,r=R.steps.r33;
+ $('dropnotes').innerHTML=[
+  `A delivery is a station gaining bikes between two polls about 10 minutes apart, between 6 a.m. and 9 p.m. Station sizes vary from under 10 docks to over 40, so it is counted two ways: a fixed jump of 10+ bikes (${a.n_found.toLocaleString('en-CA')} found), and a jump of at least a third of the station's docks and at least 4 bikes (${r.n_found.toLocaleString('en-CA')} found). The second picks up the smaller deliveries typical outside downtown.`,
+  `Up to 5,000 deliveries per definition were tested; ${a.n_events.toLocaleString('en-CA')} and ${r.n_events.toLocaleString('en-CA')} had enough comparison days: the same station and clock time on 4 or more days within three weeks, same weekday or weekend, with no large change at the station.`,
+  `Comparison days are matched on the nearby stations' starting state, so a busy morning that empties the area on its own is not credited to the delivery.`,
+  `A jump of this size is nearly always a van, but crowds can do it too, at the ferry docks for instance. The busiest delivery stations are ${a.top.map(t=>esc(t[0])).join(', ')}.`,
+  `Vans may pick stations and days where they expect riders. Matching on station and clock time handles the usual pattern, not a forecast for that particular day.`,
+  `Distances to the nearest bike are straight-line, not walking routes.`].map(x=>`<li>${x}</li>`).join('');
+}
+fetch('drops.json'+DV).then(r=>r.json()).then(drops);
+// overnight restocking at stepped drop sizes (restock.py)
+fetch('restock.json'+DV).then(r=>r.json()).then(R=>{
+ const el=$('rstep'),lab=m=>m==='2026-12a'?'Dec 1–9':m==='2026-12b'?'Dec 10–19':MN[+m.slice(5)-1]+(m==='2026-02'?' (22–28)':'');
+ el.innerHTML=R.steps.map(([s,l],i)=>`<button data-v="${s}" aria-pressed="${i===0}">${esc(l)}</button>`).join('');
+ const draw=s=>{
+  const tot=m=>R.rings.reduce((a,r)=>a+R.bikes[`${s}|${r}|${m}`],0),mid=m=>R.bikes[`${s}|4-12|${m}`];
+  const mx=Math.max(...R.months.map(tot))||1;
+  $('night').innerHTML=R.months.map(m=>{const a=tot(m),b=mid(m);
+   return `<div>${lab(m)}</div><div><div class="bar" style="width:${a/mx*80}%"><span>${Math.round(a)}</span></div><div class="bar dec" style="width:${b/mx*80}%;margin-top:3px"><span>${Math.round(b)}</span></div></div>`}).join('');
+  const n=tot('2026-11'),d=tot('2026-12b'),pk=Math.max(...['2026-06','2026-07','2026-08'].map(tot));
+  $('nightnote').textContent=`At this step: ${Math.round(n)} bikes a night in November, ${Math.round(d)} on 10–19 Dec (${Math.round(100*(1-d/n))}% lower), against a summer peak of ${Math.round(pk)}.`;
+ };
+ el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;for(const x of el.children)x.setAttribute('aria-pressed',x===b);draw(b.dataset.v)});
+ draw(R.steps[0][0]);
+});
+
+
 function heat(){
  const k=state.hm,ramp=k==='full'?BLUE:RED,el=$('heat');
  const HB=k==='full'?[3,5,7,9,11]:[16,19,22,25,28],labs=['<'+HB[0]+'%'].concat(HB.slice(0,-1).map((b,i)=>b+'–'+HB[i+1]),[HB[4]+'%+']);
  const hcls=v=>{let i=0;while(i<5&&v>=HB[i])i++;return i};
  let s='<div></div>'+Array.from({length:24},(_,h)=>`<div class="hl">${h%3?'':h}</div>`).join('');
- for(const m of D.months){s+=`<div class="lab">${MN[+m.slice(5)-1]}</div>`+D.heat[m][k].map((v,h)=>`<div data-t="${esc(mname(m))}, ${hh(h)}: ${v}% of stations" style="background:${ramp[hcls(v)]}"></div>`).join('')}
+ for(const m of D.months){s+=`<div class="lab">${MN[+m.slice(5)-1]}</div>`+D.heat[m][k].map((v,h)=>`<div data-t="${esc(mname(m))}, ${hh(h)}: ${v}% of stations" style="background:${ramp[hcls(v)]||'var(--hair)'}"></div>`).join('')}
  el.innerHTML=s;
- $('lh').innerHTML=ramp.map((c,i)=>`<div><i style="background:${c}"></i>${labs[i]}</div>`).join('');
+ $('lh').innerHTML=ramp.map((c,i)=>`<div><i style="background:${c||'var(--hair)'}"></i>${labs[i]}</div>`).join('');
  el.onpointermove=e=>{const t=e.target.dataset?.t;t?showTip(e,`<b>${t}</b>`):hideTip()};el.onpointerleave=hideTip;
 }
 }

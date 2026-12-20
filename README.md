@@ -32,8 +32,10 @@ Data is regenerated from the poller's SQLite archive into `reliability/data.json
 
 Contour maps of where stations have no bikes or no free docks, by hour of day,
 weekday or weekend, and month, from every 10-minute snapshot of 22 Feb–19 Dec
-2026. Also tracks the winter drop in the fleet (e-bikes stop showing as
-available in December) and how emptiness changes with distance from Union.
+2026. Also charts classic and e-bike availability through the year, how
+emptiness changes with distance from Union, how far riders have to walk from an
+empty station, and overnight restocking, with van drops judged at several sizes
+relative to each station's docks.
 A snapshot, not live: regenerated from the poller's archive.
 
 Extracted from [BikeGone](https://github.com/Freems88/BikeGone).
